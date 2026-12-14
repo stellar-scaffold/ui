@@ -2,7 +2,8 @@
 # stellar-registry/actions reusable workflows:
 #
 #   release  builds the tagged commit with `stellar scaffold build` (adding
-#            `source_repo` and `home_domain` meta), creates a GitHub release
+#            `source_repo` meta, and `home_domain` from the HOME_DOMAIN
+#            variable if set), creates a GitHub release
 #            holding `guess-the-number_v<version>.wasm`, submits its hash to
 #            stellar.expert and attests its build provenance.
 #   publish  verifies that attestation and publishes the Wasm to the Stellar
@@ -38,7 +39,7 @@ jobs:
       package: guess-the-number
       release_name: ${{ github.ref_name }}
       release_description: "Release ${{ github.ref_name }}"
-      home_domain: "stellarscaffold.org"
+      home_domain: ${{ vars.HOME_DOMAIN }}
     secrets:
       release_token: ${{ secrets.GITHUB_TOKEN }}
 
