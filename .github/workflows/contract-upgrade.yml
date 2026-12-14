@@ -1,0 +1,34 @@
+# Upgrades the deployed guess-the-number contract to a Wasm version already
+# published by the Release workflow. Run it by hand from the Actions tab.
+#
+# REGISTRY_CONTRACT_ID is the registry the Release workflow publishes into
+# (by default the `unverified` sub-registry on REGISTRY_NETWORK), and the
+# contract must be registered there under CONTRACT_NAME (default
+# `guess-the-number`), e.g. with `stellar registry register-contract`. The registry calls the
+# contract's `upgrade`, which its admin authorizes: store the admin's key as
+# the UPGRADE_SECRET_KEY secret of the `upgrade-contract` environment, and add
+# required reviewers there to approve each upgrade.
+name: "Upgrade: guess-the-number"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published version to upgrade to (empty = latest)"
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  upgrade:
+    uses: stellar-registry/actions/.github/workflows/registry-upgrade.yml@1f99fcb9199722090e5f9e1dc62adb56768f6d15 # v2.3.0
+    with:
+      registry: ${{ vars.REGISTRY_CONTRACT_ID }}
+      contract_name: ${{ vars.CONTRACT_NAME || 'guess-the-number' }}
+      wasm_name: guess-the-number
+      version: ${{ inputs.version }}
+      network: ${{ vars.REGISTRY_NETWORK || 'testnet' }}
+      environment: upgrade-contract
+    secrets:
+      signing_key: ${{ secrets.UPGRADE_SECRET_KEY }}

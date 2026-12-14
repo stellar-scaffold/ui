@@ -1,53 +1,62 @@
-# This job creates a GitHub Release for the guess-the-number contract:
+# Releases the guess-the-number contract when a `v*` tag is pushed, with the
+# stellar-registry/actions reusable workflows:
 #
-# - Add `source_repo` & `home_domain` metadata to wasm
-# - Publish `.wasm` file to GH Release
-# - Post build info to https://stellar.expert (SEP-55)
+#   release  builds the tagged commit with `stellar scaffold build` (adding
+#            `source_repo` meta, and `home_domain` from the HOME_DOMAIN
+#            variable if set), creates a GitHub release
+#            holding `guess-the-number_v<version>.wasm`, submits its hash to
+#            stellar.expert and attests its build provenance.
+#   publish  verifies that attestation and publishes the Wasm to the Stellar
+#            Registry as <REGISTRY_NAME_PREFIX>guess-the-number (default
+#            prefix `unverified/`). It runs only when the REGISTRY_NETWORK
+#            variable is set (testnet or mainnet), in the `publish-contract`
+#            environment, signed by its REGISTRY_PUBLISH_SECRET_KEY secret.
 #
-# After the GH Release is complete, you can download the `.wasm` file from GH
-# and use `stellar contract upload` to get that wasm on-chain, or `stellar
-# registry publish` to both get it on-chain and give it a name/version via
-# Stellar Registry.
-name: "GH Release: guess-the-number"
+# The tag must match the workspace version in Cargo.toml. To retry a failed
+# publish, use "Re-run failed jobs" on the same run. To move a deployed
+# contract to a published version, run the Upgrade workflow.
+name: "Release: guess-the-number"
 
 on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
-    inputs:
-      release_name:
-        description: "Release name (e.g. v1.0.0)"
-        required: true
-        type: string
 
-permissions: # required permissions for the workflow
-  id-token: write
-  contents: write # in order to create releases
-  attestations: write
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  # Environment gate (proper sandboxing workaround for stellar-expert/soroban-build-workflow, which lacks it)
-  approve-release:
-    runs-on: ubuntu-latest
-    environment: publish-contract # ← adds the environment isolation (sandboxing)
-    permissions: {}
-    steps:
-      - run: echo "Approved release"
-
-  release-contract:
-    needs: approve-release # ← makes this job depend on the environment gate
-    name: Compile Stellar smart contract for production and create release
-    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@88068ec50cba931a96436869727ed08edeb76ade
+  release:
+    permissions:
+      id-token: write
+      contents: write
+      attestations: write
+    uses: stellar-registry/actions/.github/workflows/contract-release.yml@1f99fcb9199722090e5f9e1dc62adb56768f6d15 # v2.3.0
     with:
+      package: guess-the-number
       release_name: ${{ github.ref_name }}
       release_description: "Release ${{ github.ref_name }}"
-      home_domain: "stellarscaffold.org"
-      relative_path: "contracts/guess-the-number"
-      package: "guess-the-number"
+      home_domain: ${{ vars.HOME_DOMAIN }}
     secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    needs: release
+    if: vars.REGISTRY_NETWORK != ''
+    permissions:
+      contents: write
+    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@1f99fcb9199722090e5f9e1dc62adb56768f6d15 # v2.3.0
+    with:
+      release_tag: ${{ github.ref_name }}
+      packages: guess-the-number
+      name_prefix: ${{ vars.REGISTRY_NAME_PREFIX || 'unverified/' }}
+      network: ${{ vars.REGISTRY_NETWORK }}
+      environment: publish-contract
+      # The attestation is made inside the reusable build workflow above.
+      attestation_signer_workflow: stellar-registry/actions/.github/workflows/contract-release.yml
+    secrets:
+      signing_key: ${{ secrets.REGISTRY_PUBLISH_SECRET_KEY }}
       release_token: ${{ secrets.GITHUB_TOKEN }}
