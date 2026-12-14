@@ -33,13 +33,12 @@ jobs:
       id-token: write
       contents: write
       attestations: write
-    uses: stellar-registry/actions/.github/workflows/contract-release.yml@5541b945aa615e386eb13e05c09546e303cdf677 # v2.2.0
+    uses: stellar-registry/actions/.github/workflows/contract-release.yml@1f99fcb9199722090e5f9e1dc62adb56768f6d15 # v2.3.0
     with:
       package: guess-the-number
       release_name: ${{ github.ref_name }}
       release_description: "Release ${{ github.ref_name }}"
       home_domain: "stellarscaffold.org"
-      scaffold_version: "0.0.34"
     secrets:
       release_token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -48,7 +47,7 @@ jobs:
     if: vars.REGISTRY_NETWORK != ''
     permissions:
       contents: write
-    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@5541b945aa615e386eb13e05c09546e303cdf677 # v2.2.0
+    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@1f99fcb9199722090e5f9e1dc62adb56768f6d15 # v2.3.0
     with:
       release_tag: ${{ github.ref_name }}
       packages: guess-the-number
